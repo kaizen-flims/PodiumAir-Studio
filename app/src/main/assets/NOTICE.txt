@@ -1,0 +1,8 @@
+PodiumAir Studio is distributed under GPL-3.0-only.
+Source and license: https://github.com/kaizen-flims/PodiumAir-Studio
+
+Kotlin Standard Library, JetBrains and Kotlin contributors
+https://github.com/JetBrains/kotlin
+JetBrains Java Annotations, JetBrains and contributors
+https://github.com/JetBrains/java-annotations
+Both libraries retain their Apache License 2.0 terms. See APACHE-2.0.txt.
