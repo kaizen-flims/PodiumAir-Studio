@@ -15,3 +15,5 @@ The new app uses Android platform APIs, the engine and the Kotlin standard libra
 [Kotlin](https://kotlinlang.org/docs/faq.html) and [JetBrains annotations](https://github.com/JetBrains/java-annotations) use Apache-2.0. [Apache explains compatibility with GPLv3](https://www.apache.org/licenses/GPL-compatibility.html). Android packages retain the notices in app/src/main/assets. The JDK, Android SDK, Gradle and build plugins are build tools. Review the CI runtime dependency report when adding libraries or changing plugin versions.
 
 Format version 1 stores song metadata and clip references by UUID. Saves sync a temporary file and replace the live file atomically, retaining a previous readable version. A newer unknown format is rejected. Referenced sample files are not embedded. The JVM test exercises damaged-file recovery, undo and redo, split continuity, stereo routing, WAV readability, cancellation and a single final-export prefix.
+
+The initial GitHub Actions runtime report resolved org.jetbrains.kotlin:kotlin-stdlib:2.1.20 and org.jetbrains:annotations:13.0 alongside the local engine module. Both debug and unsigned release assemblies passed for both flavors.

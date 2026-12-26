@@ -30,3 +30,5 @@ Both release variants share air.podium.studio, one Studio signing certificate an
 ## License and origin
 
 The original Studio code in this repository is licensed under GPL-3.0-only. See [LICENSE](LICENSE) and [the migration and dependency audit](AUDIT.md). Third-party libraries retain their respective licenses.
+
+See [signing and release setup](SIGNING.md) for first-time provisioning, recovery and upgrade checks.

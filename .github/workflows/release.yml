@@ -1,0 +1,83 @@
+name: Verify signing or prepare release
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Create a draft release after verification
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: studio-signing
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: sdkmanager 'build-tools;35.0.0' 'platforms;android-35'
+      - run: gradle --no-daemon :engine:check :app:assembleStandaloneRelease :app:assemblePodiumAirRelease
+      - name: Sign and check both distributions
+        env:
+          STUDIO_KEYSTORE_BASE64: ${{ secrets.STUDIO_KEYSTORE_BASE64 }}
+          STUDIO_STORE_PASSWORD: ${{ secrets.STUDIO_STORE_PASSWORD }}
+          STUDIO_KEY_ALIAS: ${{ vars.STUDIO_KEY_ALIAS }}
+          STUDIO_CERT_SHA256: ${{ vars.STUDIO_CERT_SHA256 }}
+        run: bash tools/sign.sh
+      - uses: actions/upload-artifact@v4
+        if: inputs.draft
+        with:
+          name: studio-release
+          path: |
+            dist/*.apk
+            dist/*.txt
+            dist/certificate.sha256
+            dist/SHA256SUMS
+          retention-days: 1
+  draft:
+    needs: sign
+    if: inputs.draft
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio-release
+          path: dist
+      - name: Reject downgrade or signer change and create a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256SUMS)
+          version=$(sed -n 's/^studioVersion=//p' gradle.properties)
+          code=$(cat dist/versionCode.txt)
+          [[ "$code" =~ ^[1-9][0-9]*$ && "$version" =~ ^[A-Za-z0-9.-]+$ ]]
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > "$RUNNER_TEMP/tags"
+          while IFS= read -r tag; do
+            [[ "$tag" =~ ^v[A-Za-z0-9.-]+$ ]]
+            old=$(mktemp -d)
+            gh release download "$tag" -p versionCode.txt -p certificate.sha256 -D "$old"
+            previous=$(cat "$old/versionCode.txt")
+            [[ "$previous" =~ ^[1-9][0-9]*$ && "$code" -gt "$previous" ]]
+            cmp "$old/certificate.sha256" dist/certificate.sha256
+          done < "$RUNNER_TEMP/tags"
+          gh release create "v$version" dist/* --draft --target "$GITHUB_SHA" \
+            --title "PodiumAir Studio $version" --generate-notes
