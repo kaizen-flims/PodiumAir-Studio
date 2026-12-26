@@ -27,6 +27,8 @@ def wait_for(label, tap=False):
                     adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
                 return
         time.sleep(1)
+    print(adb('shell','dumpsys','activity','top')[:1500])
+    print(adb('logcat','-b','crash','-d')[-2000:])
     raise RuntimeError('Missing UI element '+label)
 
 
@@ -38,7 +40,8 @@ def install(directory,flavor):
 
 
 if __name__=='__main__':
-    if adb('shell','getprop','ro.kernel.qemu')!='1' or adb('shell','pm','path',PACKAGE):
+    is_emulator = any(adb('shell','getprop',key)=='1' for key in ('ro.kernel.qemu','ro.boot.qemu'))
+    if not is_emulator or adb('shell','pm','list','packages',PACKAGE):
         raise RuntimeError('Expected an empty emulator')
     install('first','standalone')
     wait_for('New project',True)
