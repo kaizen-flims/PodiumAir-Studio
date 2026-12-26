@@ -11,7 +11,7 @@ import setup_signing as setup
 
 class SigningSetup(unittest.TestCase):
     def test_repeat_and_reject_replacement(self):
-        variables, saved = {}, {}
+        variables, saved = {"STUDIO_KEY_ALIAS":"studio"}, {}
         def fake_gh(*args, data=None):
             group, action = args[:2]
             target = saved if group=="secret" else variables

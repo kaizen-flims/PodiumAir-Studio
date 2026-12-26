@@ -27,6 +27,11 @@ def gh(*args, data=None):
                env={**os.environ, "GH_HOST": "github.com", "GH_PROMPT_DISABLED": "1"})
 
 
+def read_variables():
+    return {entry["name"]:entry["value"] for entry in json.loads(
+        gh("variable", "list", "--json", "name,value"))}
+
+
 def provision():
     if os.environ.get("CI") or not sys.stdin.isatty():
         sys.exit("Run interactively on your own computer, outside CI.")
@@ -39,8 +44,7 @@ def provision():
     if repo["viewerPermission"] != "ADMIN" or repo["nameWithOwner"] != REPO:
         sys.exit("Sign in to the administrator account for " + REPO)
     secrets = {s["name"] for s in json.loads(gh("secret", "list", "--json", "name"))}
-    variables = {s["name"]:s["value"] for s in json.loads(
-        gh("variable", "list", "--json", "name,value"))}
+    variables = read_variables()
     pin = variables.get(CERT)
     if not KEY.exists() and (pin or secrets & SECRETS or json.loads(
             gh("release", "list", "--limit", "1", "--json", "tagName"))):
@@ -85,7 +89,9 @@ def provision():
     gh("secret","set","STUDIO_KEYSTORE_BASE64", data=base64.b64encode(KEY.read_bytes()))
     gh("secret","set","STUDIO_STORE_PASSWORD", data=password.encode())
     saved = {s["name"] for s in json.loads(gh("secret","list","--json","name"))}
-    if not SECRETS <= saved or gh("variable","get",CERT).decode().strip().lower()!=fingerprint:
+    verified = read_variables()
+    if (not SECRETS <= saved or verified.get(CERT, "").lower()!=fingerprint
+            or verified.get("STUDIO_KEY_ALIAS")!=ALIAS):
         sys.exit("Setup verification failed. Keep the backup and retry.")
     print("Signing variables and secret names verified. Run Verify signing or prepare release in GitHub Actions.")
 
