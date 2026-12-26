@@ -27,12 +27,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@v3
       - run: |
           sudo setfacl -m u:$(whoami):rw /dev/kvm
           sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'emulator' 'system-images;android-35;default;x86_64'
           echo no | avdmanager create avd -n studio -k 'system-images;android-35;default;x86_64'
           "$ANDROID_HOME/emulator/emulator" -avd studio -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          adb wait-for-device
+          timeout 120 adb wait-for-device || { tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
+          adb shell wm size 1440x2560
+          adb shell wm density 320
           bash tools/upgrade.sh
